@@ -49,10 +49,6 @@
         // response.credential is a JWT containing the signed-in user's info.
         const payload = JSON.parse(atob(response.credential.split(".")[1]));
 
-        // Optional: restrict access to a specific domain/email, e.g. only
-        // allow @kasatria.com accounts:
-        // if (!payload.email.endsWith("@kasatria.com")) throw new Error("not allowed");
-
         sessionStorage.setItem("user_email", payload.email);
         sessionStorage.setItem("user_name", payload.name);
         window.location.href = "periodic-table.html";
