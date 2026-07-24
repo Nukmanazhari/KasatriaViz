@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign In</title>
+<style>
+  body {
+    margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #f5f5f5; font-family: Arial, Helvetica, sans-serif;
+  }
+  .card {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+    padding: 48px 40px; width: 340px; text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card h1 { font-size: 20px; margin: 0 0 8px; color: #202124; }
+  .card p { font-size: 13px; color: #5f6368; margin: 0 0 28px; }
+  #error { color: #d93025; font-size: 13px; margin-top: 16px; display: none; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Welcome Back</h1>
+    <p>Sign in to view the employee net worth visualization</p>
+
+    <!-- Google Identity Services renders the button here -->
+    <div id="g_id_onload"
+         data-client_id="757858715420-h2aeuqkh85frn7oljclcr333s6ppfaip.apps.googleusercontent.com"
+         data-callback="handleCredentialResponse"
+         data-auto_prompt="false">
+    </div>
+    <div class="g_id_signin"
+         data-type="standard"
+         data-size="large"
+         data-theme="outline"
+         data-text="signin_with"
+         data-shape="rectangular"
+         data-logo_alignment="left">
+    </div>
+
+    <div id="error">Sign-in failed. Please try again.</div>
+  </div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    // TODO: replace YOUR_CLIENT_ID above with the OAuth 2.0 Client ID from your
+    // Google Cloud Console project (APIs & Services > Credentials > Create Credentials
+    // > OAuth client ID > Web application). Add this page's URL under
+    // "Authorized JavaScript origins".
+
+    function handleCredentialResponse(response) {
+      try {
+        // response.credential is a JWT containing the signed-in user's info.
+        const payload = JSON.parse(atob(response.credential.split(".")[1]));
+
+        // Optional: restrict access to a specific domain/email, e.g. only
+        // allow @kasatria.com accounts:
+        // if (!payload.email.endsWith("@kasatria.com")) throw new Error("not allowed");
+
+        sessionStorage.setItem("user_email", payload.email);
+        sessionStorage.setItem("user_name", payload.name);
+        window.location.href = "periodic-table.html";
+      } catch (e) {
+        document.getElementById("error").style.display = "block";
+      }
+    }
+  </script>
+</body>
+</html>

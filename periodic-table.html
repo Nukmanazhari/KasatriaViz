@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Employee Net Worth Table</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #000; font-family: Arial, Helvetica, sans-serif; }
+
+  #menu {
+    position: absolute; bottom: 20px; width: 100%; text-align: center; z-index: 10;
+  }
+  #menu button {
+    background: #000; color: #fff; border: 1px solid #4a4a4a; padding: 8px 16px;
+    margin: 0 4px; cursor: pointer; letter-spacing: 1px; font-size: 12px;
+  }
+  #menu button:hover { background: #4a4a4a; }
+  #menu button.active { background: #2ecc71; border-color: #2ecc71; color: #000; }
+
+  #loading {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: #fff; font-size: 18px; z-index: 20;
+  }
+
+  .element {
+    width: 120px; height: 160px;
+    box-shadow: 0 0 12px rgba(0,255,150,0.5);
+    border: 1px solid rgba(127,255,255,0.55);
+    font-family: Helvetica, sans-serif;
+    text-align: center;
+    line-height: normal;
+    cursor: default;
+  }
+  .element .photo {
+    width: 100%; height: 80px; object-fit: cover;
+    filter: grayscale(20%);
+  }
+  .element .name {
+    font-size: 13px; font-weight: bold; color: #fff; margin-top: 4px;
+    padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .element .position {
+    font-size: 10px; color: #ccc; padding: 0 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .element .networth {
+    font-size: 11px; font-weight: bold; margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">Loading data…</div>
+<div id="menu">
+  <button id="btn-table">TABLE</button>
+  <button id="btn-sphere">SPHERE</button>
+  <button id="btn-helix">HELIX</button>
+  <button id="btn-grid">GRID</button>
+</div>
+
+<!-- ================= CONFIG ================= -->
+<script>
+  // TODO: Replace with your published Google Sheet CSV link.
+  // In Google Sheets: File > Share > Publish to web > select the sheet > CSV > Publish, then paste the URL below.
+  window.SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTuLSbzzP3RTsGDaHMWbwsy52DoUvYWWC-tCMXkscI_106be8JXyUvh5sec0dh0kWEQQltuARP2Bb13/pub?gid=1404128063&single=true&output=csv";
+
+  // Expected CSV columns (header row), case-insensitive:
+  // Name, Position, NetWorth, Photo
+  // (Photo = direct image URL. If left blank, a placeholder avatar is used.)
+</script>
+
+<!-- Three.js r128 + CSS3D renderer + controls + tween (classic, non-module builds) -->
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/renderers/CSS3DRenderer.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/TrackballControls.js"></script>
+<script src="https://unpkg.com/@tweenjs/tween.js@18.6.4/dist/tween.umd.js"></script>
+<script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Sample fallback data (used until SHEET_CSV_URL is configured) ----------
+  // This is the real Data_Template.csv (200 records), embedded so the page
+  // works immediately. Once SHEET_CSV_URL points at your published sheet,
+  // that data is used instead automatically.
+  const SAMPLE_DATA = [{"name": "Lee Siew Suan", "photo": "https://static.kasatria.com/pivot-img/photo/019.jpg", "age": 25, "country": "CN", "interest": "Writing", "networth": 251260.8}, {"name": "New Yee Chian", "photo": "https://static.kasatria.com/pivot-img/photo/020.jpg", "age": 23, "country": "CN", "interest": "Cooking", "networth": 60393.6}, {"name": "Wong Thiam Fook", "photo": "https://static.kasatria.com/pivot-img/photo/021.jpg", "age": 30, "country": "CN", "interest": "Traveling", "networth": 212140.8}, {"name": "Norsuzilawati Mohd Noor", "photo": "https://static.kasatria.com/pivot-img/photo/022.jpg", "age": 30, "country": "MY", "interest": "Painting", "networth": 208228.8}, {"name": "Norzainah Omar", "photo": "https://static.kasatria.com/pivot-img/photo/023.jpg", "age": 30, "country": "MY", "interest": "Hiking", "networth": 106555.2}, {"name": "Meghandran Nathy", "photo": "https://static.kasatria.com/pivot-img/photo/024.jpg", "age": 31, "country": "IN", "interest": "Cooking", "networth": 139080.0}, {"name": "Joyshree Goswami", "photo": "https://static.kasatria.com/pivot-img/photo/025.jpg", "age": 35, "country": "IN", "interest": "Painting", "networth": 192278.4}, {"name": "Geetha Maniam", "photo": "https://static.kasatria.com/pivot-img/photo/026.jpg", "age": 27, "country": "IN", "interest": "Cooking", "networth": 90864.0}, {"name": "Abdul Rahim Osman", "photo": "https://static.kasatria.com/pivot-img/photo/027.jpg", "age": 30, "country": "MY", "interest": "Cooking", "networth": 141859.2}, {"name": "Prem Anand Raj", "photo": "https://static.kasatria.com/pivot-img/photo/028.jpg", "age": 44, "country": "IN", "interest": "Gardening", "networth": 196113.6}, {"name": "Piara Singh Sarwan Singh", "photo": "https://static.kasatria.com/pivot-img/photo/029.jpg", "age": 34, "country": "IN", "interest": "Writing", "networth": 207960.0}, {"name": "Othman b Abdul Rahman", "photo": "https://static.kasatria.com/pivot-img/photo/030.jpg", "age": 53, "country": "MY", "interest": "Gardening", "networth": 193200.0}, {"name": "Sathiaseelan Paul Thurai", "photo": "https://static.kasatria.com/pivot-img/photo/031.jpg", "age": 59, "country": "IN", "interest": "Gardening", "networth": 264456.0}, {"name": "Abdul Farid Alias", "photo": "https://static.kasatria.com/pivot-img/photo/MY0014.jpg", "age": 36, "country": "MY", "interest": "Writing", "networth": 146592.0}, {"name": "Abu Hassan Assari Ibrahim", "photo": "https://static.kasatria.com/pivot-img/photo/MY0010.jpg", "age": 43, "country": "MY", "interest": "Gardening", "networth": 213657.6}, {"name": "Faridah Ahmad Iskandar", "photo": "https://static.kasatria.com/pivot-img/photo/MY_003.jpg", "age": 31, "country": "MY", "interest": "Writing", "networth": 271516.8}, {"name": "Muzaffar Hisham", "photo": "https://static.kasatria.com/pivot-img/photo/MY0009.jpg", "age": 35, "country": "MY", "interest": "Cooking", "networth": 230980.8}, {"name": "Isaac Cardinal", "photo": "https://static.kasatria.com/pivot-img/photo/CA0088.jpg", "age": 49, "country": "US", "interest": "Gardening", "networth": 259252.8}, {"name": "Prabunathan A/L Gopal", "photo": "https://static.kasatria.com/pivot-img/photo/IND_021.jpg", "age": 29, "country": "IN", "interest": "Writing", "networth": 271670.4}, {"name": "Taswin Zakaria", "photo": "https://static.kasatria.com/pivot-img/photo/MY0012.jpg", "age": 41, "country": "MY", "interest": "Gardening", "networth": 243840.0}, {"name": "Crystal Carter", "photo": "https://static.kasatria.com/pivot-img/photo/039.jpg", "age": 35, "country": "US", "interest": "Cooking", "networth": 211550.4}, {"name": "Vivian Grapentine", "photo": "https://static.kasatria.com/pivot-img/photo/040.jpg", "age": 36, "country": "CN", "interest": "Writing", "networth": 149361.6}, {"name": "Joey De Leion", "photo": "https://static.kasatria.com/pivot-img/photo/041.jpg", "age": 35, "country": "US", "interest": "Hiking", "networth": 60974.4}, {"name": "Mark Feehily", "photo": "https://static.kasatria.com/pivot-img/photo/042.jpg", "age": 30, "country": "US", "interest": "Cooking", "networth": 125496.0}, {"name": "Cheong Choong Kong", "photo": "https://static.kasatria.com/pivot-img/photo/114.jpg", "age": 25, "country": "CN", "interest": "Painting", "networth": 111412.8}, {"name": "George Lee Lap Wah", "photo": "https://static.kasatria.com/pivot-img/photo/115.jpg", "age": 31, "country": "CN", "interest": "Painting", "networth": 146174.4}, {"name": "Yong Mei Theng", "photo": "https://static.kasatria.com/pivot-img/photo/116.jpg", "age": 28, "country": "CN", "interest": "Writing", "networth": 187896.0}, {"name": "Tang Zhee Kim", "photo": "https://static.kasatria.com/pivot-img/photo/117.jpg", "age": 24, "country": "CN", "interest": "Painting", "networth": 264355.2}, {"name": "Tan Miaw Wei", "photo": "https://static.kasatria.com/pivot-img/photo/118.jpg", "age": 25, "country": "CN", "interest": "Cooking", "networth": 101841.6}, {"name": "Cheng Ming Soon", "photo": "https://static.kasatria.com/pivot-img/photo/119.jpg", "age": 18, "country": "CN", "interest": "Traveling", "networth": 210835.2}, {"name": "Lee Fong Fong", "photo": "https://static.kasatria.com/pivot-img/photo/120.jpg", "age": 25, "country": "CN", "interest": "Painting", "networth": 193017.6}, {"name": "Amir Amran Karim", "photo": "https://static.kasatria.com/pivot-img/photo/121.jpg", "age": 29, "country": "MY", "interest": "Cooking", "networth": 147600.0}, {"name": "Krishnan CK Menon", "photo": "https://static.kasatria.com/pivot-img/photo/122.jpg", "age": 25, "country": "IN", "interest": "Cooking", "networth": 207355.2}, {"name": "Aishwarya Rai", "photo": "https://static.kasatria.com/pivot-img/photo/IND_041.jpg", "age": 32, "country": "IN", "interest": "Hiking", "networth": 186398.4}, {"name": "Simone Kumar Gopalan", "photo": "https://static.kasatria.com/pivot-img/photo/124.jpg", "age": 36, "country": "IN", "interest": "Hiking", "networth": 327057.6}, {"name": "Maimoonah Hussain", "photo": "https://static.kasatria.com/pivot-img/photo/125.jpg", "age": 27, "country": "MY", "interest": "Cooking", "networth": 181228.8}, {"name": "Chanda Kochar", "photo": "https://static.kasatria.com/pivot-img/photo/126.jpg", "age": 30, "country": "IN", "interest": "Hiking", "networth": 133228.8}, {"name": "Shyamala Gopinath", "photo": "https://static.kasatria.com/pivot-img/photo/127.jpg", "age": 20, "country": "IN", "interest": "Traveling", "networth": 267230.4}, {"name": "Suren Zedek", "photo": "https://static.kasatria.com/pivot-img/photo/128.jpg", "age": 35, "country": "IN", "interest": "Writing", "networth": 89764.8}, {"name": "Danial Kuilan", "photo": "https://static.kasatria.com/pivot-img/photo/129.jpg", "age": 35, "country": "IN", "interest": "Writing", "networth": 246686.4}, {"name": "Levi Asher Anamalai", "photo": "https://static.kasatria.com/pivot-img/photo/130.jpg", "age": 19, "country": "IN", "interest": "Traveling", "networth": 170260.8}, {"name": "Tristan Martin", "photo": "https://static.kasatria.com/pivot-img/photo/131.jpg", "age": 52, "country": "US", "interest": "Gardening", "networth": 181555.2}, {"name": "David Conner", "photo": "https://static.kasatria.com/pivot-img/photo/CA0294.jpg", "age": 55, "country": "US", "interest": "Gardening", "networth": 282019.2}, {"name": "Kerry Jen Katona", "photo": "https://static.kasatria.com/pivot-img/photo/CA0285.jpg", "age": 43, "country": "US", "interest": "Gardening", "networth": 250579.2}, {"name": "Gilbert Kohnke", "photo": "https://static.kasatria.com/pivot-img/photo/134.jpg", "age": 55, "country": "US", "interest": "Gardening", "networth": 344318.4}, {"name": "Spencer Murray", "photo": "https://static.kasatria.com/pivot-img/photo/135.jpg", "age": 52, "country": "US", "interest": "Gardening", "networth": 240638.4}, {"name": "Yaacob Mohd Zain", "photo": "https://static.kasatria.com/pivot-img/photo/136.jpg", "age": 24, "country": "MY", "interest": "Hiking", "networth": 205372.8}, {"name": "Hatini Mat Husin", "photo": "https://static.kasatria.com/pivot-img/photo/137.jpg", "age": 28, "country": "MY", "interest": "Hiking", "networth": 350774.4}, {"name": "Ariffin Alias", "photo": "https://static.kasatria.com/pivot-img/photo/138.jpg", "age": 28, "country": "MY", "interest": "Writing", "networth": 241670.4}, {"name": "Abdul Malik A Rahman", "photo": "https://static.kasatria.com/pivot-img/photo/139.jpg", "age": 42, "country": "MY", "interest": "Gardening", "networth": 197779.2}, {"name": "Samad Mahid Zain", "photo": "https://static.kasatria.com/pivot-img/photo/140.jpg", "age": 30, "country": "MY", "interest": "Hiking", "networth": 245827.2}, {"name": "Johan Hashim", "photo": "https://static.kasatria.com/pivot-img/photo/141.jpg", "age": 34, "country": "MY", "interest": "Cooking", "networth": 184915.2}, {"name": "Samsiah Zainal", "photo": "https://static.kasatria.com/pivot-img/photo/142.jpg", "age": 28, "country": "MY", "interest": "Painting", "networth": 259180.8}, {"name": "Tay Eng Yaw", "photo": "https://static.kasatria.com/pivot-img/photo/009.jpg", "age": 27, "country": "CN", "interest": "Cooking", "networth": 188457.6}, {"name": "Cynthiea Hong Pei Min", "photo": "https://static.kasatria.com/pivot-img/photo/010.jpg", "age": 22, "country": "CN", "interest": "Painting", "networth": 164865.6}, {"name": "Lim Yong Siang", "photo": "https://static.kasatria.com/pivot-img/photo/011.jpg", "age": 40, "country": "CN", "interest": "Gardening", "networth": 347481.6}, {"name": "Mohd Azam Mohd Bakar", "photo": "https://static.kasatria.com/pivot-img/photo/018.jpg", "age": 38, "country": "MY", "interest": "Cooking", "networth": 166795.2}, {"name": "Jagathesan Shanmugam", "photo": "https://static.kasatria.com/pivot-img/photo/043.jpg", "age": 43, "country": "IN", "interest": "Gardening", "networth": 97075.2}, {"name": "Christiana Tharsis", "photo": "https://static.kasatria.com/pivot-img/photo/044.jpg", "age": 35, "country": "IN", "interest": "Hiking", "networth": 243014.4}, {"name": "Amutha Rakwan", "photo": "https://static.kasatria.com/pivot-img/photo/045.jpg", "age": 46, "country": "IN", "interest": "Gardening", "networth": 100396.8}, {"name": "Wan Rosmawati Wan Ibrahim", "photo": "https://static.kasatria.com/pivot-img/photo/046.jpg", "age": 34, "country": "MY", "interest": "Cooking", "networth": 191616.0}, {"name": "Khatimah Mahadi", "photo": "https://static.kasatria.com/pivot-img/photo/047.jpg", "age": 29, "country": "MY", "interest": "Painting", "networth": 265171.2}, {"name": "Nor Rozita Nordin", "photo": "https://static.kasatria.com/pivot-img/photo/048.jpg", "age": 32, "country": "MY", "interest": "Painting", "networth": 246158.4}, {"name": "Abdul Aziz Man", "photo": "https://static.kasatria.com/pivot-img/photo/049.jpg", "age": 32, "country": "MY", "interest": "Cooking", "networth": 312158.4}, {"name": "Nimma Safira Khalid", "photo": "https://static.kasatria.com/pivot-img/photo/050.jpg", "age": 19, "country": "MY", "interest": "Traveling", "networth": 258384.0}, {"name": "Lam Swee Kim", "photo": "https://static.kasatria.com/pivot-img/photo/012.jpg", "age": 23, "country": "CN", "interest": "Painting", "networth": 148718.4}, {"name": "Tai Yee Shian", "photo": "https://static.kasatria.com/pivot-img/photo/013.jpg", "age": 34, "country": "CN", "interest": "Painting", "networth": 195206.4}, {"name": "Euodia Ooi", "photo": "https://static.kasatria.com/pivot-img/photo/014.jpg", "age": 27, "country": "CN", "interest": "Writing", "networth": 52118.4}, {"name": "Ng Jia Nian", "photo": "https://static.kasatria.com/pivot-img/photo/015.jpg", "age": 24, "country": "CN", "interest": "Cooking", "networth": 340464.0}, {"name": "Ong Tze Jun", "photo": "https://static.kasatria.com/pivot-img/photo/016.jpg", "age": 36, "country": "CN", "interest": "Hiking", "networth": 159739.2}, {"name": "Brian Choong Chee Keong", "photo": "https://static.kasatria.com/pivot-img/photo/017.jpg", "age": 21, "country": "CN", "interest": "Traveling", "networth": 347659.2}, {"name": "Shaharuddin Abg Mansor", "photo": "https://static.kasatria.com/pivot-img/photo/086.jpg", "age": 47, "country": "MY", "interest": "Gardening", "networth": 351993.6}, {"name": "Mohd Izani Ashari", "photo": "https://static.kasatria.com/pivot-img/photo/087.jpg", "age": 30, "country": "MY", "interest": "Traveling", "networth": 230179.2}, {"name": "Roshan Thiran", "photo": "https://static.kasatria.com/pivot-img/photo/088.jpg", "age": 26, "country": "MY", "interest": "Cooking", "networth": 369652.8}, {"name": "Shahazwan Harris", "photo": "https://static.kasatria.com/pivot-img/photo/089.jpg", "age": 30, "country": "MY", "interest": "Painting", "networth": 364948.8}, {"name": "Saiful Dzulkifly", "photo": "https://static.kasatria.com/pivot-img/photo/090.jpg", "age": 36, "country": "MY", "interest": "Painting", "networth": 360115.2}, {"name": "Jamie Haniff Ramlee", "photo": "https://static.kasatria.com/pivot-img/photo/091.jpg", "age": 47, "country": "MY", "interest": "Gardening", "networth": 174312.0}, {"name": "Azim Azli", "photo": "https://static.kasatria.com/pivot-img/photo/092.jpg", "age": 50, "country": "MY", "interest": "Gardening", "networth": 160252.8}, {"name": "Zaida Khalida Shaari", "photo": "https://static.kasatria.com/pivot-img/photo/093.jpg", "age": 25, "country": "MY", "interest": "Cooking", "networth": 163104.0}, {"name": "Nurul Nabila Huda Che Ad", "photo": "https://static.kasatria.com/pivot-img/photo/094.jpg", "age": 39, "country": "MY", "interest": "Hiking", "networth": 247579.2}, {"name": "Sarimah Samad-Imran", "photo": "https://static.kasatria.com/pivot-img/photo/095.jpg", "age": 29, "country": "MY", "interest": "Painting", "networth": 102580.8}, {"name": "Wan Nur Nordiyana", "photo": "https://static.kasatria.com/pivot-img/photo/096.jpg", "age": 25, "country": "MY", "interest": "Cooking", "networth": 264705.6}, {"name": "Fatimah Husna", "photo": "https://static.kasatria.com/pivot-img/photo/097.jpg", "age": 25, "country": "MY", "interest": "Writing", "networth": 72710.4}, {"name": "Nurshafiqah Saad", "photo": "https://static.kasatria.com/pivot-img/photo/098.jpg", "age": 30, "country": "MY", "interest": "Cooking", "networth": 128750.4}, {"name": "Amerjit Singh Bhag Singh", "photo": "https://static.kasatria.com/pivot-img/photo/IND_005.jpg", "age": 31, "country": "IN", "interest": "Writing", "networth": 205171.2}, {"name": "Nora Abd Manaf", "photo": "https://static.kasatria.com/pivot-img/photo/100.jpg", "age": 29, "country": "MY", "interest": "Writing", "networth": 168096.0}, {"name": "Walter Michael Chan", "photo": "https://static.kasatria.com/pivot-img/photo/101.jpg", "age": 29, "country": "CN", "interest": "Cooking", "networth": 197083.2}, {"name": "Teng Chean Choy", "photo": "https://static.kasatria.com/pivot-img/photo/102.jpg", "age": 32, "country": "CN", "interest": "Cooking", "networth": 145862.4}, {"name": "Chua Bee Chin", "photo": "https://static.kasatria.com/pivot-img/photo/103.jpg", "age": 23, "country": "CN", "interest": "Painting", "networth": 159883.2}, {"name": "Santhanamary John", "photo": "https://static.kasatria.com/pivot-img/photo/155.jpg", "age": 25, "country": "IN", "interest": "Writing", "networth": 135878.4}, {"name": "Nor Arzlin Redzwan", "photo": "https://static.kasatria.com/pivot-img/photo/156.jpg", "age": 42, "country": "MY", "interest": "Gardening", "networth": 66907.2}, {"name": "Zuraidah Atan", "photo": "https://static.kasatria.com/pivot-img/photo/157.jpg", "age": 28, "country": "MY", "interest": "Cooking", "networth": 104649.6}, {"name": "Shahrul Izzan Abdul Karim", "photo": "https://static.kasatria.com/pivot-img/photo/158.jpg", "age": 29, "country": "MY", "interest": "Traveling", "networth": 46363.2}, {"name": "Putri Shireen Syed Othman", "photo": "https://static.kasatria.com/pivot-img/photo/m_047.jpg", "age": 33, "country": "MY", "interest": "Painting", "networth": 96628.8}, {"name": "Abdul Hadzi Marzuki", "photo": "https://static.kasatria.com/pivot-img/photo/160.jpg", "age": 34, "country": "MY", "interest": "Writing", "networth": 117273.6}, {"name": "Yasmin Ahmad", "photo": "https://static.kasatria.com/pivot-img/photo/161.jpg", "age": 24, "country": "MY", "interest": "Painting", "networth": 58833.6}, {"name": "Halipah Binti Esa", "photo": "https://static.kasatria.com/pivot-img/photo/162.jpg", "age": 29, "country": "MY", "interest": "Traveling", "networth": 102676.8}, {"name": "Habibah Abdul", "photo": "https://static.kasatria.com/pivot-img/photo/163.jpg", "age": 37, "country": "MY", "interest": "Painting", "networth": 210993.6}, {"name": "Zulkarnain Ahmad", "photo": "https://static.kasatria.com/pivot-img/photo/164.jpg", "age": 34, "country": "MY", "interest": "Writing", "networth": 71361.6}, {"name": "Fauziah Mohd Noor", "photo": "https://static.kasatria.com/pivot-img/photo/165.jpg", "age": 24, "country": "MY", "interest": "Painting", "networth": 126532.8}, {"name": "Mohd Yunus Idris", "photo": "https://static.kasatria.com/pivot-img/photo/196.jpg", "age": 39, "country": "MY", "interest": "Writing", "networth": 143112.0}, {"name": "Ahmad Jauhari Yahya", "photo": "https://static.kasatria.com/pivot-img/photo/197.jpg", "age": 21, "country": "MY", "interest": "Traveling", "networth": 159422.4}, {"name": "Saifol Bahri Mohamad Shamlan", "photo": "https://static.kasatria.com/pivot-img/photo/198.jpg", "age": 34, "country": "MY", "interest": "Writing", "networth": 198936.0}, {"name": "Isham Ishak", "photo": "https://static.kasatria.com/pivot-img/photo/199.jpg", "age": 40, "country": "MY", "interest": "Gardening", "networth": 112598.4}, {"name": "Mohd Hafizuddin Mansor", "photo": "https://static.kasatria.com/pivot-img/photo/200.jpg", "age": 34, "country": "MY", "interest": "Hiking", "networth": 99624.0}, {"name": "Stuart Cardell", "photo": "https://static.kasatria.com/pivot-img/photo/CA0292.jpg", "age": 44, "country": "US", "interest": "Gardening", "networth": 44140.8}, {"name": "Abigail Wellington", "photo": "https://static.kasatria.com/pivot-img/photo/CA0237.jpg", "age": 33, "country": "US", "interest": "Painting", "networth": 126201.6}, {"name": "Gino Chin", "photo": "https://static.kasatria.com/pivot-img/photo/c_035.jpg", "age": 33, "country": "CN", "interest": "Cooking", "networth": 178569.6}, {"name": "Meon Khor", "photo": "https://static.kasatria.com/pivot-img/photo/c_016.jpg", "age": 37, "country": "CN", "interest": "Writing", "networth": 132936.0}, {"name": "Lim Joo ann", "photo": "https://static.kasatria.com/pivot-img/photo/c_013.jpg", "age": 30, "country": "CN", "interest": "Writing", "networth": 183110.4}, {"name": "Yong Hai Wen", "photo": "https://static.kasatria.com/pivot-img/photo/CN_038.jpg", "age": 19, "country": "CN", "interest": "Traveling", "networth": 259123.2}, {"name": "Yuki Low Mei Shan", "photo": "https://static.kasatria.com/pivot-img/photo/CN_024.jpg", "age": 28, "country": "CN", "interest": "Hiking", "networth": 191016.0}, {"name": "Jessica Tee Yan Lai", "photo": "https://static.kasatria.com/pivot-img/photo/J_013.jpg", "age": 36, "country": "CN", "interest": "Hiking", "networth": 152433.6}, {"name": "Sam Yam", "photo": "https://static.kasatria.com/pivot-img/photo/J_003.jpg", "age": 29, "country": "CN", "interest": "Cooking", "networth": 57499.2}, {"name": "Shanker Jorrama", "photo": "https://static.kasatria.com/pivot-img/photo/IND_057.jpg", "age": 36, "country": "IN", "interest": "Writing", "networth": 220142.4}, {"name": "Vick Viknes", "photo": "https://static.kasatria.com/pivot-img/photo/IND_010.jpg", "age": 21, "country": "IN", "interest": "Painting", "networth": 267307.2}, {"name": "Arul Krishnan", "photo": "https://static.kasatria.com/pivot-img/photo/IND_035.jpg", "age": 35, "country": "IN", "interest": "Hiking", "networth": 69883.2}, {"name": "Shamini Mohanan", "photo": "https://static.kasatria.com/pivot-img/photo/IND_014.jpg", "age": 28, "country": "IN", "interest": "Writing", "networth": 363681.6}, {"name": "Theodore Frazer", "photo": "https://static.kasatria.com/pivot-img/photo/o_009.jpg", "age": 49, "country": "US", "interest": "Gardening", "networth": 361166.4}, {"name": "Aju Varghese", "photo": "https://static.kasatria.com/pivot-img/photo/IND_028.jpg", "age": 43, "country": "IN", "interest": "Gardening", "networth": 324686.4}, {"name": "Shahrukh Khan", "photo": "https://static.kasatria.com/pivot-img/photo/IND_032.jpg", "age": 40, "country": "IN", "interest": "Gardening", "networth": 287155.2}, {"name": "Prithviraj Sukumaran", "photo": "https://static.kasatria.com/pivot-img/photo/IND_040.jpg", "age": 50, "country": "IN", "interest": "Gardening", "networth": 363739.2}, {"name": "Sarah Miller", "photo": "https://static.kasatria.com/pivot-img/photo/CA0134.jpg", "age": 32, "country": "US", "interest": "Painting", "networth": 101832.0}, {"name": "Monali Thakur", "photo": "https://static.kasatria.com/pivot-img/photo/IND_016.jpg", "age": 29, "country": "IN", "interest": "Painting", "networth": 162710.4}, {"name": "Keerubalami Ponnudi", "photo": "https://static.kasatria.com/pivot-img/photo/IND_044.jpg", "age": 36, "country": "IN", "interest": "Writing", "networth": 177052.8}, {"name": "Saint Sahana", "photo": "https://static.kasatria.com/pivot-img/photo/i_023.jpg", "age": 37, "country": "IN", "interest": "Hiking", "networth": 314136.0}, {"name": "Munish Thabur", "photo": "https://static.kasatria.com/pivot-img/photo/m_020.jpg", "age": 28, "country": "MY", "interest": "Hiking", "networth": 171758.4}, {"name": "Yogesh Balakrishnamur", "photo": "https://static.kasatria.com/pivot-img/photo/IND_011.jpg", "age": 21, "country": "IN", "interest": "Painting", "networth": 238915.2}, {"name": "Sharmilla Mogan", "photo": "https://static.kasatria.com/pivot-img/photo/IND_049.jpg", "age": 19, "country": "IN", "interest": "Traveling", "networth": 173740.8}, {"name": "Janesree Gunasegern", "photo": "https://static.kasatria.com/pivot-img/photo/IND_045.jpg", "age": 32, "country": "IN", "interest": "Painting", "networth": 187512.0}, {"name": "Preya Nadarasa", "photo": "https://static.kasatria.com/pivot-img/photo/i_018.jpg", "age": 26, "country": "IN", "interest": "Cooking", "networth": 247233.6}, {"name": "Uma Shamini", "photo": "https://static.kasatria.com/pivot-img/photo/i_028.jpg", "age": 24, "country": "IN", "interest": "Cooking", "networth": 201451.2}, {"name": "Geetha Kumar", "photo": "https://static.kasatria.com/pivot-img/photo/IND_053.jpg", "age": 18, "country": "IN", "interest": "Traveling", "networth": 164433.6}, {"name": "Jeeva Rajadran", "photo": "https://static.kasatria.com/pivot-img/photo/IND_031.jpg", "age": 38, "country": "IN", "interest": "Cooking", "networth": 192969.6}, {"name": "Nadaraajan Perumal", "photo": "https://static.kasatria.com/pivot-img/photo/IND_008.jpg", "age": 25, "country": "IN", "interest": "Writing", "networth": 165604.8}, {"name": "Shri Gobaradhan", "photo": "https://static.kasatria.com/pivot-img/photo/IND_039.jpg", "age": 39, "country": "IN", "interest": "Writing", "networth": 218740.8}, {"name": "Satees Muniady", "photo": "https://static.kasatria.com/pivot-img/photo/IND_034.jpg", "age": 44, "country": "IN", "interest": "Gardening", "networth": 191673.6}, {"name": "Nur Syazwani Nabilah Ibrahim", "photo": "https://static.kasatria.com/pivot-img/photo/m_190.jpg", "age": 33, "country": "MY", "interest": "Painting", "networth": 210110.4}, {"name": "Geetha Davethas", "photo": "https://static.kasatria.com/pivot-img/photo/IND_042.jpg", "age": 24, "country": "IN", "interest": "Hiking", "networth": 199689.6}, {"name": "Pricella Ance", "photo": "https://static.kasatria.com/pivot-img/photo/G_027.jpg", "age": 34, "country": "US", "interest": "Cooking", "networth": 141801.6}, {"name": "Kumarran Thanrayan", "photo": "https://static.kasatria.com/pivot-img/photo/i_013.jpg", "age": 28, "country": "IN", "interest": "Cooking", "networth": 128222.4}, {"name": "Tineswary Pannaparon", "photo": "https://static.kasatria.com/pivot-img/photo/i_002.jpg", "age": 21, "country": "IN", "interest": "Painting", "networth": 94281.6}, {"name": "Vinothyni Anannthi", "photo": "https://static.kasatria.com/pivot-img/photo/IND_015.jpg", "age": 22, "country": "IN", "interest": "Painting", "networth": 357902.4}, {"name": "Pilva Bhatia", "photo": "https://static.kasatria.com/pivot-img/photo/IND_013.jpg", "age": 29, "country": "IN", "interest": "Painting", "networth": 213988.8}, {"name": "Wan Nahijah Mohamad", "photo": "https://static.kasatria.com/pivot-img/photo/m_027.jpg", "age": 24, "country": "MY", "interest": "Painting", "networth": 183710.4}, {"name": "Rahimi Muhamad", "photo": "https://static.kasatria.com/pivot-img/photo/m_066.jpg", "age": 30, "country": "MY", "interest": "Writing", "networth": 191452.8}, {"name": "Shuhada Shahira", "photo": "https://static.kasatria.com/pivot-img/photo/m_090.jpg", "age": 19, "country": "MY", "interest": "Traveling", "networth": 258057.6}, {"name": "Yana Husin", "photo": "https://static.kasatria.com/pivot-img/photo/mus_202.jpg", "age": 49, "country": "MY", "interest": "Gardening", "networth": 129523.2}, {"name": "Yusri Shafie", "photo": "https://static.kasatria.com/pivot-img/photo/mus_163.jpg", "age": 28, "country": "MY", "interest": "Hiking", "networth": 166843.2}, {"name": "Nurul Shafiza Mat Isa", "photo": "https://static.kasatria.com/pivot-img/photo/mus_166.jpg", "age": 32, "country": "MY", "interest": "Painting", "networth": 257068.8}, {"name": "Aidan Ohara", "photo": "https://static.kasatria.com/pivot-img/photo/mus_194.jpg", "age": 27, "country": "MY", "interest": "Hiking", "networth": 260635.2}, {"name": "Ella Berry", "photo": "https://static.kasatria.com/pivot-img/photo/CA0128.jpg", "age": 35, "country": "US", "interest": "Cooking", "networth": 131736.0}, {"name": "Noor Atheerah Zulkipli", "photo": "https://static.kasatria.com/pivot-img/photo/mus_178.jpg", "age": 31, "country": "MY", "interest": "Cooking", "networth": 154046.4}, {"name": "Ikmal Zakaria", "photo": "https://static.kasatria.com/pivot-img/photo/m_185.jpg", "age": 32, "country": "MY", "interest": "Painting", "networth": 197380.8}, {"name": "Syed Azuwan Syed Helmi", "photo": "https://static.kasatria.com/pivot-img/photo/p_047.jpg", "age": 34, "country": "MY", "interest": "Writing", "networth": 163905.6}, {"name": "Haziq Zamri", "photo": "https://static.kasatria.com/pivot-img/photo/m_187.jpg", "age": 27, "country": "MY", "interest": "Painting", "networth": 99048.0}, {"name": "Nor Fazila", "photo": "https://static.kasatria.com/pivot-img/photo/mus_056.jpg", "age": 29, "country": "MY", "interest": "Cooking", "networth": 189384.0}, {"name": "Muhd Ruzhan", "photo": "https://static.kasatria.com/pivot-img/photo/m_116.jpg", "age": 28, "country": "MY", "interest": "Traveling", "networth": 232641.6}, {"name": "Azhar Masli", "photo": "https://static.kasatria.com/pivot-img/photo/m_154.jpg", "age": 29, "country": "MY", "interest": "Writing", "networth": 212256.0}, {"name": "Mohd Riduan Hamin", "photo": "https://static.kasatria.com/pivot-img/photo/m_120.jpg", "age": 40, "country": "MY", "interest": "Gardening", "networth": 235483.2}, {"name": "Freya Rogers", "photo": "https://static.kasatria.com/pivot-img/photo/CA0274.jpg", "age": 30, "country": "US", "interest": "Painting", "networth": 240427.2}, {"name": "Harris Azman", "photo": "https://static.kasatria.com/pivot-img/photo/m_181.jpg", "age": 38, "country": "MY", "interest": "Writing", "networth": 232377.6}, {"name": "Muhammad Adli Azri", "photo": "https://static.kasatria.com/pivot-img/photo/th_337.jpg", "age": 24, "country": "MY", "interest": "Painting", "networth": 280248.0}, {"name": "Jafri Mohd", "photo": "https://static.kasatria.com/pivot-img/photo/m_177.jpg", "age": 29, "country": "MY", "interest": "Hiking", "networth": 314107.2}, {"name": "Aten Zulkifly", "photo": "https://static.kasatria.com/pivot-img/photo/mus_019.jpg", "age": 30, "country": "MY", "interest": "Writing", "networth": 237307.2}, {"name": "Eyqa Hassan", "photo": "https://static.kasatria.com/pivot-img/photo/mus_045.jpg", "age": 25, "country": "MY", "interest": "Painting", "networth": 112651.2}, {"name": "Muhd Yazid", "photo": "https://static.kasatria.com/pivot-img/photo/m_018.jpg", "age": 30, "country": "MY", "interest": "Hiking", "networth": 76492.8}, {"name": "Muhammad Syafiq Suhaimi", "photo": "https://static.kasatria.com/pivot-img/photo/p_027.jpg", "age": 39, "country": "MY", "interest": "Writing", "networth": 341563.2}, {"name": "Nashrul Amin", "photo": "https://static.kasatria.com/pivot-img/photo/p_014.jpg", "age": 62, "country": "MY", "interest": "Gardening", "networth": 154632.0}, {"name": "Nur Syahirah", "photo": "https://static.kasatria.com/pivot-img/photo/mus_064.jpg", "age": 21, "country": "MY", "interest": "Painting", "networth": 148492.8}, {"name": "Syamimy Ghani", "photo": "https://static.kasatria.com/pivot-img/photo/mus_114.jpg", "age": 20, "country": "MY", "interest": "Traveling", "networth": 200347.2}, {"name": "Shahir Sukri", "photo": "https://static.kasatria.com/pivot-img/photo/p_028.jpg", "age": 34, "country": "MY", "interest": "Painting", "networth": 282700.8}, {"name": "Amierul Miyul", "photo": "https://static.kasatria.com/pivot-img/photo/p_030.jpg", "age": 48, "country": "MY", "interest": "Gardening", "networth": 321004.8}, {"name": "Nara Sharkirra", "photo": "https://static.kasatria.com/pivot-img/photo/mus_090.jpg", "age": 23, "country": "MY", "interest": "Writing", "networth": 338539.2}, {"name": "Muhamad Hafiz Bob", "photo": "https://static.kasatria.com/pivot-img/photo/p_022.jpg", "age": 59, "country": "MY", "interest": "Gardening", "networth": 240312.0}, {"name": "Mohd Shahril", "photo": "https://static.kasatria.com/pivot-img/photo/p_023.jpg", "age": 48, "country": "MY", "interest": "Gardening", "networth": 252984.0}, {"name": "Eyka Abdul Ghani", "photo": "https://static.kasatria.com/pivot-img/photo/mus_091.jpg", "age": 23, "country": "MY", "interest": "Traveling", "networth": 233726.4}, {"name": "Mohamad Khuzairy", "photo": "https://static.kasatria.com/pivot-img/photo/m_167.jpg", "age": 33, "country": "MY", "interest": "Cooking", "networth": 118766.4}, {"name": "Nana Hanna", "photo": "https://static.kasatria.com/pivot-img/photo/m_179.jpg", "age": 20, "country": "MY", "interest": "Traveling", "networth": 226276.8}, {"name": "Mohd Hanafi Azhar", "photo": "https://static.kasatria.com/pivot-img/photo/p_034.jpg", "age": 62, "country": "MY", "interest": "Gardening", "networth": 332568.0}, {"name": "Zenki Afra", "photo": "https://static.kasatria.com/pivot-img/photo/p_045.jpg", "age": 60, "country": "MY", "interest": "Gardening", "networth": 168600.0}, {"name": "Mohamad Hairie", "photo": "https://static.kasatria.com/pivot-img/photo/p_050.jpg", "age": 48, "country": "MY", "interest": "Gardening", "networth": 300566.4}, {"name": "Mohd Syafiq", "photo": "https://static.kasatria.com/pivot-img/photo/m_168.jpg", "age": 57, "country": "MY", "interest": "Gardening", "networth": 215164.8}, {"name": "Muhammad Ashri", "photo": "https://static.kasatria.com/pivot-img/photo/m_165.jpg", "age": 27, "country": "MY", "interest": "Traveling", "networth": 206568.0}, {"name": "Yusni Asnida", "photo": "https://static.kasatria.com/pivot-img/photo/mus_024.jpg", "age": 20, "country": "MY", "interest": "Traveling", "networth": 167016.0}, {"name": "Shaheera Mohd Aniq", "photo": "https://static.kasatria.com/pivot-img/photo/m_049.jpg", "age": 19, "country": "MY", "interest": "Traveling", "networth": 248865.6}, {"name": "Nursyamimi Atiqah", "photo": "https://static.kasatria.com/pivot-img/photo/m_103.jpg", "age": 27, "country": "MY", "interest": "Cooking", "networth": 288734.4}, {"name": "Catherine Wheeler", "photo": "https://static.kasatria.com/pivot-img/photo/G_038.jpg", "age": 23, "country": "US", "interest": "Hiking", "networth": 53697.6}, {"name": "Azizah Mahzan", "photo": "https://static.kasatria.com/pivot-img/photo/m_110.jpg", "age": 28, "country": "MY", "interest": "Hiking", "networth": 210508.8}, {"name": "Mohd Azmi", "photo": "https://static.kasatria.com/pivot-img/photo/m_149.jpg", "age": 30, "country": "MY", "interest": "Traveling", "networth": 212006.4}, {"name": "Anastasia Morrison", "photo": "https://static.kasatria.com/pivot-img/photo/G_035.jpg", "age": 33, "country": "US", "interest": "Hiking", "networth": 71625.6}, {"name": "Razak Muhaidin", "photo": "https://static.kasatria.com/pivot-img/photo/ph_151.jpg", "age": 40, "country": "MY", "interest": "Gardening", "networth": 259934.4}, {"name": "Helena Tillsley", "photo": "https://static.kasatria.com/pivot-img/photo/o_014.jpg", "age": 45, "country": "US", "interest": "Gardening", "networth": 192369.6}, {"name": "Ryder Fletcher", "photo": "https://static.kasatria.com/pivot-img/photo/G_057.jpg", "age": 50, "country": "US", "interest": "Gardening", "networth": 257323.2}, {"name": "Sara Fessenden", "photo": "https://static.kasatria.com/pivot-img/photo/G_058.jpg", "age": 38, "country": "US", "interest": "Writing", "networth": 145972.8}, {"name": "Jeffrey Ewing", "photo": "https://static.kasatria.com/pivot-img/photo/J_011.jpg", "age": 49, "country": "CN", "interest": "Gardening", "networth": 254068.8}, {"name": "Dawson Hoffman", "photo": "https://static.kasatria.com/pivot-img/photo/CA0162.jpg", "age": 38, "country": "US", "interest": "Cooking", "networth": 181804.8}, {"name": "Jonne Macdonald", "photo": "https://static.kasatria.com/pivot-img/photo/G_052.jpg", "age": 36, "country": "US", "interest": "Hiking", "networth": 212760.0}, {"name": "Pierre Henry", "photo": "https://static.kasatria.com/pivot-img/photo/CA0267.jpg", "age": 52, "country": "US", "interest": "Gardening", "networth": 127704.0}, {"name": "Collen McClintock", "photo": "https://static.kasatria.com/pivot-img/photo/G_039.jpg", "age": 51, "country": "US", "interest": "Gardening", "networth": 261883.2}];
+
+  const PLACEHOLDER_IMG =
+    "data:image/svg+xml;charset=UTF-8," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">' +
+      '<rect width="120" height="80" fill="#222"/>' +
+      '<text x="60" y="45" font-size="12" fill="#888" text-anchor="middle">no photo</text>' +
+      "</svg>"
+    );
+
+  function netWorthColor(nw) {
+    if (nw < 100000) return "#e74c3c";      // red   < $100K
+    if (nw < 200000) return "#e67e22";      // orange > $100K
+    return "#2ecc71";                        // green > $200K
+  }
+
+  // ---------- Load data ----------
+  function loadData(callback) {
+    if (!window.SHEET_CSV_URL || window.SHEET_CSV_URL.indexOf("PLACEHOLDER") !== -1) {
+      console.warn("SHEET_CSV_URL not configured — using sample data.");
+      callback(SAMPLE_DATA);
+      return;
+    }
+    Papa.parse(window.SHEET_CSV_URL, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function (results) {
+        const rows = results.data.map(function (r) {
+          // header names may have stray whitespace (e.g. " Net Worth "),
+          // so match on a whitespace-stripped, lowercased key.
+          const get = (key) => {
+            const k = Object.keys(r).find((kk) => kk.replace(/\s+/g, "").toLowerCase() === key);
+            return k ? (r[k] || "").toString().trim() : "";
+          };
+          return {
+            name: get("name") || "Unknown",
+            interest: get("interest") || "",
+            country: get("country") || "",
+            age: parseInt(get("age"), 10) || null,
+            // values like "$251,260.80" -> strip everything but digits/dot/minus
+            networth: parseFloat(get("networth").replace(/[^0-9.-]/g, "")) || 0,
+            photo: get("photo") || ""
+          };
+        });
+        callback(rows.length ? rows : SAMPLE_DATA);
+      },
+      error: function (err) {
+        console.error("Failed to load sheet, using sample data.", err);
+        callback(SAMPLE_DATA);
+      }
+    });
+  }
+
+  // ---------- Three.js scene ----------
+  let camera, scene, renderer, controls;
+  const objects = [];
+  const targets = { table: [], sphere: [], helix: [], grid: [] };
+
+  const TABLE_COLS = 20, TABLE_ROWS = 10;       // 200 slots (Image B)
+  const GRID_X = 5, GRID_Y = 4, GRID_Z = 10;    // 200 slots (Image C)
+
+  function init(data) {
+    camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 10000);
+    camera.position.z = 3000;
+
+    scene = new THREE.Scene();
+
+    const total = TABLE_COLS * TABLE_ROWS; // 200 tiles total across all layouts
+    for (let i = 0; i < total; i++) {
+      const record = data[i % data.length];
+
+      const el = document.createElement("div");
+      el.className = "element";
+      const nw = record.networth || 0;
+      el.style.backgroundColor = "rgba(0,0,0,0.85)";
+      el.style.borderColor = netWorthColor(nw);
+      el.style.boxShadow = "0 0 12px " + netWorthColor(nw);
+
+      const img = document.createElement("img");
+      img.className = "photo";
+      img.src = record.photo || PLACEHOLDER_IMG;
+      img.onerror = function () { img.src = PLACEHOLDER_IMG; };
+      el.appendChild(img);
+
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = record.name;
+      el.appendChild(name);
+
+      const pos = document.createElement("div");
+      pos.className = "position";
+      pos.textContent = record.interest + (record.country ? " · " + record.country : "");
+      el.appendChild(pos);
+
+      const nwDiv = document.createElement("div");
+      nwDiv.className = "networth";
+      nwDiv.style.color = netWorthColor(nw);
+      nwDiv.textContent = "$" + Math.round(nw).toLocaleString();
+      el.appendChild(nwDiv);
+
+      const object = new THREE.CSS3DObject(el);
+      object.position.x = Math.random() * 4000 - 2000;
+      object.position.y = Math.random() * 4000 - 2000;
+      object.position.z = Math.random() * 4000 - 2000;
+      scene.add(object);
+      objects.push(object);
+    }
+
+    buildTableTargets();
+    buildSphereTargets();
+    buildDoubleHelixTargets();
+    buildGridTargets();
+
+    renderer = new THREE.CSS3DRenderer();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    controls = new THREE.TrackballControls(camera, renderer.domElement);
+    controls.rotateSpeed = 1.2;
+    controls.minDistance = 500;
+    controls.maxDistance = 6000;
+    controls.addEventListener("change", render);
+
+    document.getElementById("btn-table").addEventListener("click", () => transform(targets.table, 2000, "btn-table"));
+    document.getElementById("btn-sphere").addEventListener("click", () => transform(targets.sphere, 2000, "btn-sphere"));
+    document.getElementById("btn-helix").addEventListener("click", () => transform(targets.helix, 2000, "btn-helix"));
+    document.getElementById("btn-grid").addEventListener("click", () => transform(targets.grid, 2000, "btn-grid"));
+
+    window.addEventListener("resize", onWindowResize);
+
+    document.getElementById("loading").style.display = "none";
+    transform(targets.table, 1500, "btn-table");
+    animate();
+  }
+
+  // ---- Layout 1: Table, 20 x 10 (Image B) ----
+  function buildTableTargets() {
+    for (let i = 0; i < objects.length; i++) {
+      const col = i % TABLE_COLS;
+      const row = Math.floor(i / TABLE_COLS);
+      const object = new THREE.Object3D();
+      object.position.x = (col - (TABLE_COLS - 1) / 2) * 140;
+      object.position.y = -(row - (TABLE_ROWS - 1) / 2) * 180;
+      targets.table.push(object);
+    }
+  }
+
+  // ---- Layout 2: Sphere (Fibonacci sphere distribution) ----
+  function buildSphereTargets() {
+    const n = objects.length;
+    const radius = 900;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 2; // -1..1
+      const r = Math.sqrt(1 - y * y);
+      const theta = goldenAngle * i;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+
+      const object = new THREE.Object3D();
+      object.position.set(x * radius, y * radius, z * radius);
+
+      const vector = new THREE.Vector3(x * 2, y * 2, z * 2);
+      object.lookAt(vector);
+      targets.sphere.push(object);
+    }
+  }
+
+  // ---- Layout 3: DOUBLE Helix (two intertwined strands) ----
+  function buildDoubleHelixTargets() {
+    const n = objects.length;
+    const radius = 900;
+    const heightSpan = 3000;
+    for (let i = 0; i < n; i++) {
+      const strand = i % 2;                 // 0 or 1: which strand
+      const idxInStrand = Math.floor(i / 2);
+      const totalInStrand = Math.ceil(n / 2);
+      const theta = idxInStrand * 0.35 + strand * Math.PI; // offset second strand by 180°
+
+      const object = new THREE.Object3D();
+      object.position.x = radius * Math.sin(theta);
+      object.position.y = -(idxInStrand / totalInStrand) * heightSpan + heightSpan / 2;
+      object.position.z = radius * Math.cos(theta);
+
+      const vector = new THREE.Vector3(object.position.x * 2, object.position.y, object.position.z * 2);
+      object.lookAt(vector);
+      targets.helix.push(object);
+    }
+  }
+
+  // ---- Layout 4: Grid, 5 x 4 x 10 (Image C) ----
+  function buildGridTargets() {
+    for (let i = 0; i < objects.length; i++) {
+      const object = new THREE.Object3D();
+      object.position.x = ((i % GRID_X) - (GRID_X - 1) / 2) * 400;
+      object.position.y = (-Math.floor((i / GRID_X) % GRID_Y) + (GRID_Y - 1) / 2) * 400;
+      object.position.z = Math.floor(i / (GRID_X * GRID_Y)) * 1000 - (GRID_Z * 1000) / 2;
+      targets.grid.push(object);
+    }
+  }
+
+  function transform(targetArray, duration, activeBtnId) {
+    document.querySelectorAll("#menu button").forEach((b) => b.classList.remove("active"));
+    document.getElementById(activeBtnId).classList.add("active");
+
+    TWEEN.removeAll();
+    for (let i = 0; i < objects.length; i++) {
+      const object = objects[i];
+      const target = targetArray[i];
+
+      new TWEEN.Tween(object.position)
+        .to({ x: target.position.x, y: target.position.y, z: target.position.z }, Math.random() * duration + duration)
+        .easing(TWEEN.Easing.Exponential.InOut)
+        .start();
+
+      new TWEEN.Tween(object.rotation)
+        .to({ x: target.rotation.x, y: target.rotation.y, z: target.rotation.z }, Math.random() * duration + duration)
+        .easing(TWEEN.Easing.Exponential.InOut)
+        .start();
+    }
+
+    new TWEEN.Tween({})
+      .to({}, duration * 2)
+      .onUpdate(render)
+      .start();
+  }
+
+  function onWindowResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    render();
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    TWEEN.update();
+    controls.update();
+  }
+
+  function render() {
+    renderer.render(scene, camera);
+  }
+
+  // ---------- Kick off ----------
+  loadData(init);
+})();
+</script>
+</body>
+</html>
